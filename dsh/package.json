@@ -1,6 +1,6 @@
 {
   "name": "@loupe/dsh-plugin",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Loupe design review for DeepSeek Harness: binding-spec selection, measured contrast, and an undecided-design scanner as DSH tools.",

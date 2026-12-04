@@ -1,0 +1,65 @@
+/*
+ * Fixture "before" stylesheet: the second half of the regression fixture.
+ * Each declaration below exists so one specific rule has something to match.
+ * Do not fix anything here; the corrected version is `after/styles.css`.
+ */
+
+:root {
+  --surface: #f3f4f6;
+  --card: #ffffff;
+  --ink: #111827;
+  --muted: #6b7280;
+  --faint: #9ca3af;
+  --brand: #a3e635;
+  --accent: #7c3aed;
+}
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.sidebar-link:focus {
+  outline: none;
+}
+
+.card {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  padding: 20px;
+}
+
+.hero {
+  background: linear-gradient(135deg, #7c3aed, #6366f1);
+  border-radius: 16px;
+}
+
+.hero-title {
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.nav-item {
+  transition: all 0.3s ease;
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.entrance {
+  animation: fadeUp 0.4s ease-out;
+}
+
+.actions {
+  width: 390px;
+}

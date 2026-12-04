@@ -1,0 +1,311 @@
+/*
+ * Pulse dashboard, after the Loupe review.
+ * Every ratio in the comments is the value `loupe contrast` returned for that pair.
+ */
+
+:root {
+  --surface: #f3f4f6;
+  --card: #ffffff;
+  --ink: #111827;          /* 17.74:1 on --card */
+  --muted: #4b5563;        /* 6.87:1 on --surface, 7.56:1 on --card */
+  --faint: #6b7280;        /* 4.83:1 on --card: the floor for secondary text */
+  --brand: #a3e635;
+  --brand-ink: #3f6212;    /* 4.69:1 on --brand */
+  --sidebar: #111827;
+  --sidebar-ink: #d1d5db;  /* 12.04:1 on --sidebar */
+  --sidebar-active: #a3e635; /* 11.77:1 on --sidebar */
+  --line: #e5e7eb;      /* decorative divider only, never a control boundary */
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ---- Sidebar ---- */
+
+.sidebar {
+  width: 240px;
+  flex: 0 0 240px;
+  background: var(--sidebar);
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.wordmark {
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.nav-item {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--sidebar-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  /* Transition what changes, not everything. */
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+.nav-item:hover {
+  background: #1f2937;
+}
+
+/* A designed focus indicator instead of `outline: none`. */
+.nav-item:focus-visible {
+  outline: 2px solid var(--sidebar-active);
+  outline-offset: 2px;
+}
+
+.nav-item[aria-current='page'] {
+  color: var(--sidebar-active);
+  background: #1f2937;
+}
+
+/* ---- Content ---- */
+
+/* The layout follows available space; 390px was a device guess. */
+.content {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 960px;
+  padding: 32px;
+}
+
+/* ---- Hero ---- */
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 28px 32px;
+  margin-bottom: 32px;
+}
+
+.hero-heading {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.hero-figure {
+  margin: 8px 0 4px;
+  color: var(--ink);
+  font-size: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ---- Metrics ---- */
+
+.section-heading {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+
+/* One separation device: a border. No shadow, no second radius. */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.metric-name {
+  display: block;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.metric-value {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-unit {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* ---- Actions ---- */
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 32px;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: #f9fafb;
+}
+
+.icon-button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---- Form ---- */
+
+.form {
+  display: grid;
+  gap: 16px;
+  max-width: 420px;
+  margin-bottom: 32px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field-label {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.input {
+  padding: 10px 12px;
+  border: 1px solid #868c96;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.input::placeholder {
+  /* 4.83:1: passes, and it is clearly secondary to the label above it. */
+  color: var(--faint);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  border-color: var(--ink);
+}
+
+.primary {
+  justify-self: start;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--brand);
+  /* Dark ink on the acid green: 4.69:1. White was 1.51:1. */
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---- Getting started ---- */
+
+.start-list {
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.start-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.start-item:last-child {
+  border-bottom: 0;
+}
+
+/* ---- Footer ---- */
+
+.footer {
+  margin-top: 48px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Motion is optional: this removes the entrance animation entirely when asked. */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #111827;
+    --faint: #374151;
+    --line: #6b7280;
+  }
+}
+
+@media (forced-colors: active) {
+  .card,
+  .icon-button,
+  .input {
+    border: 1px solid ButtonBorder;
+  }
+  .primary {
+    border: 1px solid ButtonBorder;
+  }
+}

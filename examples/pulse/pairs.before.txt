@@ -1,0 +1,20 @@
+# Contrast pairs from src/. One "fg bg [size] [weight]" per line.
+# Sidebar
+#a3e635 #111827 11
+#6b7280 #111827 11
+#ffffff #111827 20
+# Hero
+#ffffff #7c3aed 48
+#ffffff #6366f1 12
+# Cards
+#6b7280 #ffffff 12
+#111827 #ffffff 28
+# Primary button
+#ffffff #a3e635 14 bold
+# Faint text on surface
+#9ca3af #f3f4f6 11
+# Numbered steps
+#9ca3af #f3f4f6 12
+#6b7280 #f3f4f6 14
+# Form placeholder
+#9ca3af #ffffff 14

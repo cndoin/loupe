@@ -326,12 +326,17 @@ export function apply(ctx) {
         maxHitsPerRule: input.maxHitsPerRule || 5,
       });
       const families = [...new Set(result.groups.map((g) => g.family))];
-      return {
-        ...result,
-        note: result.totalHits === 0
-          ? `No hits in ${result.scanned.files} files. Nothing found is not proof of craft: run the nine-point checklist in references/slop-patterns.md.`
-          : `Families present: ${families.join(', ')}. ${R.families[families[0]]?.fix || ''}`,
-      };
+      // "Nothing found" and "nothing looked at" are different answers. Report which one
+      // this is, so a clean result is never mistaken for a passed review.
+      let note;
+      if (result.scanned.files === 0) {
+        note = `${target} holds no files this scanner reads. It inspects source and style files (css, scss, html, jsx, tsx, vue, svelte, js, ts, dart, swift, kt, java, xml, svg, astro); a directory of images or compiled binaries will always come back empty.`;
+      } else if (result.totalHits === 0) {
+        note = `No hits in ${result.scanned.files} files. Nothing found is not proof of craft: run the nine-point checklist in references/slop-patterns.md.`;
+      } else {
+        note = `Families present: ${families.join(', ')}. ${R.families[families[0]]?.fix || ''}`;
+      }
+      return { ...result, note };
     },
   }), 'loupe: pattern scanner');
 
@@ -429,7 +434,7 @@ export function apply(ctx) {
     async execute(args) {
       const input = /** @type {any} */ (args || {});
       return {
-        version: '1.0.0',
+        version: '1.1.0',
         packs: S.packs.map((p) => ({ id: p.id, title: p.title, authority: p.authority, covers: p.covers })),
         provenance: T.provenance,
         unpublished: T.unpublished,

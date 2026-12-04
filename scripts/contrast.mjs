@@ -116,10 +116,18 @@ function main() {
       for (const raw of text.split(/\r?\n/)) {
         const line = raw.replace(/#(?![0-9a-fA-F]{3,8}\b).*$/, '').trim();
         if (!line) continue;
-        const [fg, bg, size, weight] = line.split(/\s+/);
+        const [fg, bg, ...rest] = line.split(/\s+/);
+        // Trailing tokens are optional and order-independent: \"ui\" is a flag, a number is
+        // the type size, anything else is a weight. A size of 0 means \"unknown\".
+        const asUi = rest.includes('ui');
+        const sizeToken = rest.find((t) => t !== 'ui' && Number.isFinite(Number(t)));
+        const weightToken = rest.find((t) => t !== 'ui' && !Number.isFinite(Number(t)));
+        const size = sizeToken !== undefined && Number(sizeToken) > 0 ? Number(sizeToken) : undefined;
+        const weight = weightToken;
         if (!fg || !bg) fail(`bad pair line: "${raw.trim()}"`);
         results.push(evaluate(fg, bg, {
           ...opts,
+          ui: opts.ui || asUi,
           sizePt: size ? Number(size) : opts.sizePt,
           weight: weight || opts.weight,
         }, T));

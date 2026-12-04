@@ -1,0 +1,21 @@
+# Contrast pairs after the fix. Only foreground/background pairs that the CSS renders.
+# Sidebar
+#a3e635 #111827 14
+#d1d5db #111827 14
+#ffffff #111827 20
+# Hero (a plain card, not a gradient)
+#111827 #ffffff 40
+#4b5563 #ffffff 14
+#6b7280 #ffffff 13
+# Cards
+#111827 #ffffff 28
+# Primary button (bold: 3:1 applies, and it clears 4.5:1 anyway)
+#3f6212 #a3e635 14 bold
+# Secondary text on the page surface
+#4b5563 #f3f4f6 13
+# Placeholder on a card
+#6b7280 #ffffff 14
+# Nav item on its hover/active fill
+#d1d5db #1f2937 14
+# Non-text: input border on card (WCAG 1.4.11, 3:1)
+#868c96 #ffffff 0 ui

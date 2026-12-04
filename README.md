@@ -191,14 +191,32 @@ node scripts/loupe.mjs scan src/ --min-weight 2
 ## 自检
 
 ```bash
-node scripts/validate.mjs --strict --routes
+node scripts/test.mjs                        # 48 项回归测试
+node scripts/validate.mjs --strict --routes  # 数据、交叉引用、插件清单
 ```
 
-它会在这些情况下失败：文档点名了不存在的文件；某条规则在 `data/rules.json` 里有但 `slop-patterns.md` 里没写；`design-tokens.md` 缺了数据里的某个关键数字；`data/tokens.json` 引用了不存在的页面；DSH 插件缺 icon、locale 或 detail；某个正则编译不了。
+`test.mjs` 钉住的是**数字**：WCAG 的参考值（2.85 / 7.0 / 4.54 / 4.39）、四套规范各自的阈值、
+固定样例的命中数（16 处 / 10 条规则）、四平台的识别结果、以及插件的五个工具契约。
+任何一项漂移都会让测试失败，而不是让能力悄悄变弱。
+
+`validate.mjs` 管的是**一致性**：文档点名了不存在的文件；某条规则在 `data/rules.json` 里有但
+`slop-patterns.md` 里没写；`design-tokens.md` 缺了数据里的某个关键数字；`data/tokens.json` 引用了
+不存在的页面；DSH 插件缺 icon、locale 或 detail；某个正则编译不了。
 
 **这是这个项目能自我维持的原因。** 数据与散文之间的漂移会变成一条失败，而不是一个用户发现的 bug。
 
----
+## 看效果
+
+`examples/pulse/` 有一个完整的真实案例：一个普通的 agent 生成仪表盘，审查、修复、再测。
+
+修复前后是对照的，数字都实测过：
+
+| | before | after |
+| --- | --- | --- |
+| 对比度 | 5/12 通过 | 12/12 通过 |
+| 源码命中 | 17 处 / 10 条规则 | 2 处 / 1 条规则 |
+
+详见 [examples/pulse/README.md](examples/pulse/README.md)。
 
 ## 许可
 
