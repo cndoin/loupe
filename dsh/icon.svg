@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Loupe">
+  <!-- A jeweller's loupe. The barrel is stroke-only, so the lens reveals whatever sits behind it. -->
+  <path d="M21.7 21.4 L27.9 28.2 a2.6 2.6 0 0 0 3.8 -3.6 L25.2 17.9 Z" fill="#8A6B4F"/>
+  <path d="M21.0 20.7 L24.6 17.1 l2.3 2.3 -3.6 3.6 Z" fill="#6E5340"/>
+  <circle cx="15.2" cy="14.6" r="9.8" fill="none" stroke="#2B6CB0" stroke-width="2.9"/>
+  <path d="M8.6 9.7 a8.4 8.4 0 0 1 5.1 -3.4" fill="none" stroke="#93C4EF" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

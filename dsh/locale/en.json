@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Loupe",
+    "description": "Design review that names the binding spec before it writes a finding. Measured contrast, an undecided-design scanner, and 124 guidance pages across Apple HIG, Material 3, Fluent, and WCAG.",
+    "detail": "docs/DETAIL.md"
+  }
+}

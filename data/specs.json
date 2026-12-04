@@ -1,0 +1,84 @@
+{
+  "$schema": "loupe/specs@1",
+  "about": "Which platform spec governs which build, and what each pack covers. lib/spec.js resolves a user's stack to one pack. The `packs` here mirror references/specs/ on disk; `node scripts/validate.mjs` fails when a pack is declared but missing.",
+  "packs": [
+    {
+      "id": "apple",
+      "title": "Apple Human Interface Guidelines",
+      "reference": "references/hig/",
+      "tier2": ["hig/designing-for-ios.md", "hig/designing-for-ipados.md", "hig/designing-for-macos.md"],
+      "provenance": "apple-hig",
+      "covers": "Platform conventions, components, accessibility, materials, and the eight design principles for iOS, iPadOS, and macOS.",
+      "authority": "Binding for any build shipping to Apple platforms."
+    },
+    {
+      "id": "material",
+      "title": "Material 3",
+      "reference": "references/specs/material-3.md",
+      "tier2": ["specs/material-3.md"],
+      "provenance": "platform",
+      "covers": "Colour roles, the fifteen type styles, shape scale, window size classes, motion tokens, state layers.",
+      "authority": "Binding for Android, Compose, and Flutter builds following Material. Never binding on an Apple build."
+    },
+    {
+      "id": "fluent",
+      "title": "Microsoft Fluent",
+      "reference": "references/specs/fluent.md",
+      "tier2": ["specs/fluent.md"],
+      "provenance": "platform",
+      "covers": "Mica versus Acrylic, the three appearances including High contrast, snap layouts, keyboard and focus, effective pixels.",
+      "authority": "Binding for Windows desktop: WinUI, WPF, and Electron or Tauri targeting Windows."
+    },
+    {
+      "id": "web",
+      "title": "WCAG 2.2 web baseline",
+      "reference": "references/specs/web-baseline.md",
+      "tier2": ["specs/web-baseline.md"],
+      "provenance": "wcag",
+      "covers": "The AA floor with numbers, preference media queries, the six interaction states, forms, semantics, and performance as design.",
+      "authority": "Always binding on the web, and the floor under every other pack."
+    }
+  ],
+  "signals": [
+    { "pack": "apple", "when": "ios", "words": ["ios", "iphone", "ipad", "ipados", "swiftui", "uikit", "appkit", "macos", "mac", "catalyst", "liquid glass", "sf symbols", "apple pay", "xcode"], "framework": ["swiftui", "uikit", "appkit", "swift"] },
+    { "pack": "material", "when": "android", "words": ["android", "compose", "jetpack", "material", "material3", "m3", "material you", "dynamic color", "navigationbar", "navigationrail", "dp", "sp"], "framework": ["compose", "flutter", "kotlin"] },
+    { "pack": "fluent", "when": "windows", "words": ["windows", "winui", "uwp", "wpf", "fluent", "mica", "acrylic", "segoe", "snap layout", "high contrast", "effective pixel", "epx"], "framework": ["winui", "wpf", "uwp", "winforms"] },
+    { "pack": "web", "when": "web", "words": ["web", "webapp", "website", "landing", "react", "next.js", "nextjs", "vue", "svelte", "html", "css", "tailwind", "electron", "tauri", "browser", "wcag"], "framework": ["react", "next", "vue", "svelte", "angular", "html", "css", "electron", "tauri"] }
+  ],
+  "combinations": [
+    {
+      "id": "mobile-cross",
+      "when": "One codebase targets iOS and Android",
+      "resolution": "Each platform's own spec, per component. Tab bar on iOS, NavigationBar on Android. Name the per-component decision; mixed by accident is a finding, mixed on purpose is not.",
+      "packs": ["apple", "material"]
+    },
+    {
+      "id": "desktop-cross",
+      "when": "One codebase ships Mac and Windows builds",
+      "resolution": "Menu bar and window chrome follow each OS. Apple's menu bar on macOS, the system caption buttons on Windows. Check both appearances, plus High contrast on Windows.",
+      "packs": ["apple", "fluent"]
+    },
+    {
+      "id": "everything",
+      "when": "A web app also ships native wrappers",
+      "resolution": "The web baseline is the floor everywhere; each native surface adds its own pack. Do not let a web shell's conventions replace the host platform's window chrome.",
+      "packs": ["web", "apple", "fluent", "material"]
+    }
+  ],
+  "tier1": [
+    "hig/design-principles.md",
+    "hig/accessibility.md",
+    "hig/typography.md",
+    "hig/color.md",
+    "hig/layout.md",
+    "hig/writing.md",
+    "hig/dark-mode.md",
+    "hig/icons.md",
+    "references/design-tokens.md"
+  ],
+  "budget": {
+    "typicalFiles": [14, 18],
+    "hardCeiling": 20,
+    "note": "Past 20 files you are reading the corpus instead of the design. Cut to the rows that changed a finding."
+  }
+}

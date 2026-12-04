@@ -1,0 +1,51 @@
+MIT License
+
+Copyright (c) 2026 YG
+
+The skill text, the curated guides (routing-index.md, design-tokens.md, slop-patterns.md,
+cross-platform.md, code-audit.md, heritage.md, hig/liquid-glass.md, and everything under specs/),
+and the scripts in this repository are released under the MIT License above.
+
+The guideline text in references/hig/ belongs to Apple Inc. and is reproduced from the public
+Human Interface Guidelines for AI-assisted design review, with a source link at the top of every
+file. This project is not affiliated with or endorsed by Apple. The MIT License does not apply to
+that text.
+
+The reference text in specs/ summarizes Material Design and Microsoft Fluent guidance in our own
+words for cross-platform review. Material Design is a trademark of Google LLC; Fluent and Windows
+are trademarks of Microsoft Corporation. Neither is affiliated with or endorses this project.
+
+## Upstream
+
+This repository began as a fork of dickwu/apple-design-skill (MIT), and keeps its structure: the
+pull pipeline, the page-per-guideline corpus, the five lenses, and the studio stance. What changed:
+
+- The corpus is routed through references/routing-index.md in four tiers instead of an in-file
+  loading table, so a review loads 14 to 18 files instead of re-deriving a set each time.
+- references/design-tokens.md adds the graded numbers with provenance tags, and states which
+  numbers Apple deliberately does not publish.
+- Three non-Apple spec packs were added (Material 3, Fluent, WCAG web baseline) so the skill can
+  name which spec is binding instead of applying Apple's conventions to every platform.
+- references/slop-patterns.md and scripts/slop-scan.mjs turn "this looks generic" into named
+  patterns with path:line evidence.
+- scripts/contrast.mjs and scripts/validate.mjs make the numbers and the cross-references
+  checkable, so a broken route fails a check rather than a user.
+
+The original MIT notice is preserved here:
+
+    Copyright (c) 2026 Peilin Wu
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+    and associated documentation files (the "Software"), to deal in the Software without
+    restriction, including without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+    Software is furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all copies or
+    substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+    BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+    NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+    DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

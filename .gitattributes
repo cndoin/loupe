@@ -1,0 +1,6 @@
+# Normalize line endings so a clone on any OS matches the repository byte-for-byte.
+# Generated HIG pages are compared by the pull script, so their line endings matter.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary

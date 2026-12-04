@@ -1,0 +1,8 @@
+# Loupe bundle patch.
+#
+# One row inserts the whole plugin. The plugin registers five tools through ctx.tools and
+# one prompt section through ctx.systemPrompt, so it needs no other rows of its own.
+- insert:
+    - id: loupe
+      name: '@loupe/dsh-plugin'
+      config: {}

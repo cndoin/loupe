@@ -1,0 +1,33 @@
+{
+  "name": "@loupe/dsh-plugin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Loupe design review for DeepSeek Harness: binding-spec selection, measured contrast, and an undecided-design scanner as DSH tools.",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-cordis": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-cordis": {
+      "optional": true
+    }
+  }
+}

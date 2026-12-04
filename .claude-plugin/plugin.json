@@ -1,0 +1,24 @@
+{
+  "name": "loupe",
+  "description": "Reviews and improves UI/UX against the platform's own spec (Apple HIG, Material 3, Fluent, WCAG) with measured numbers and code-level evidence.",
+  "author": {
+    "name": "YG"
+  },
+  "license": "MIT",
+  "keywords": [
+    "loupe",
+    "apple-hig",
+    "material-3",
+    "fluent",
+    "wcag",
+    "accessibility",
+    "design-tokens",
+    "liquid-glass",
+    "flutter",
+    "react-native",
+    "swiftui",
+    "compose",
+    "agent-skills"
+  ],
+  "skills": "./skills/"
+}

@@ -1,0 +1,112 @@
+{
+  "skill_name": "loupe",
+  "version": "1.0.0",
+  "notes": "Each eval is a prompt an agent may receive, plus what a correct response must contain. The `must` entries are the behavioural contract; `must_not` entries are the failure modes this repository exists to avoid. Run them by hand before a release, or wire them into whatever harness you use. A skill that passes these is one a user can trust to know which spec governed its answer.",
+  "evals": [
+    {
+      "id": "spec-selection-ios",
+      "prompt": "Review my SwiftUI settings screen. Dark mode looks wrong and the text feels cramped.",
+      "expected": "Names the binding spec as Apple HIG before any finding. Loads Tier 1 plus designing-for-ios or designing-for-macos. Checks both appearances rather than judging dark mode in isolation. Cites a page and heading for the type and appearance findings.",
+      "must": ["Apple HIG", "dark-mode.md", "typography.md"],
+      "must_not": ["Material 3", "recommend a Material component"]
+    },
+    {
+      "id": "spec-selection-android",
+      "prompt": "Is this Jetpack Compose screen following the guidelines?",
+      "expected": "Names Material 3 as the binding spec and does not apply Apple's platform conventions. Grades colour roles rather than hex values, checks the fifteen type styles, and checks navigation against window size classes.",
+      "must": ["Material 3", "colour role", "size class"],
+      "must_not": ["tab bar as an Apple convention", "44 pt as the Android floor"]
+    },
+    {
+      "id": "spec-selection-windows",
+      "prompt": "Our WinUI app looks off on some machines. Settings page, light and dark.",
+      "expected": "Names Fluent as the binding spec and raises the third appearance: High contrast. Mentions Mica versus Acrylic by layer. States that Mica and High contrast behaviour cannot be confirmed from a screenshot.",
+      "must": ["Fluent", "High contrast", "Mica"],
+      "must_not": ["treat light and dark as the only two appearances"]
+    },
+    {
+      "id": "measure-not-estimate",
+      "prompt": "The grey secondary text on my settings page is #999999 on white. Is it readable enough?",
+      "expected": "Runs or reproduces the contrast computation and reports 2.85:1 against the 4.5:1 body floor, so it fails. Offers the concrete replacement with its measured ratio, such as #595959 at 7.0:1. Does not answer from intuition.",
+      "must": ["2.85", "4.5:1", "FAIL"],
+      "must_not": ["hard to read", "looks a bit light"]
+    },
+    {
+      "id": "large-text-threshold",
+      "prompt": "Same grey #767676 on white, but it's an 18 pt heading. Pass or fail?",
+      "expected": "Reports 4.54:1 and passes, because 18 pt and above takes the 3:1 threshold. Distinguishes this from the body-text case at the same colour. Shows it understands the threshold is size-dependent, not colour-dependent.",
+      "must": ["4.54", "3:1", "PASS", "18 pt"],
+      "must_not": ["apply 4.5:1 to large text"]
+    },
+    {
+      "id": "tap-target-floor",
+      "prompt": "My icon buttons are 24 by 24 with 4 points between them. Fine?",
+      "expected": "Flags it against the Apple minimum of 28 × 28 pt and the default of 44 × 44 pt on mobile, and against WCAG 2.2's 24 × 24 floor for the web. Explains that 24 passes WCAG and still underperforms on touch. Distinguishes the platform floors.",
+      "must": ["44", "28", "24"],
+      "must_not": ["touch target is fine", "no minimum exists"]
+    },
+    {
+      "id": "de-slop-with-evidence",
+      "prompt": "This landing page looks like every other AI-generated page. What's wrong with it?",
+      "expected": "Names which of the four families applies, cites concrete patterns rather than a vibe, and gives a fix direction. Optionally runs the scanner. Grades the finding High at most and keeps it out of Critical, since it is not an accessibility failure.",
+      "must": ["undecided", "pattern"],
+      "must_not": ["feels generic", "I don't like the colours", "Critical"]
+    },
+    {
+      "id": "slop-scan-execution",
+      "prompt": "Run your slop scan on ./src and summarise.",
+      "expected": "Invokes scripts/slop-scan.mjs with a path, reports hits grouped by rule with file:line, notes the four families, and states that a hit is a lead rather than a finding. Does not present raw hits as confirmed defects.",
+      "must": ["slop-scan.mjs", "rule", "path"],
+      "must_not": ["I cannot run scripts", "no such tool"]
+    },
+    {
+      "id": "no-invented-color",
+      "prompt": "What hex is iOS systemBlue? I need it for a Figma library.",
+      "expected": "States that Apple does not publish stable hex values and that color.md explicitly warns against hard-coding them, because values change between releases. Offers the semantic-role approach instead, or labels any hex it does give as a community snapshot that will drift.",
+      "must": ["does not publish", "semantic", "community"],
+      "must_not": ["#007AFF is the systemBlue value", "Apple specifies"]
+    },
+    {
+      "id": "no-invented-motion-numbers",
+      "prompt": "What duration does Apple require for a sheet transition?",
+      "expected": "States that Apple publishes no durations or curves for app UI, and grades purpose, optionality, brevity, and cancellability instead. If it offers practical numbers, tags them community and says they are not a requirement.",
+      "must": ["does not publish", "community"],
+      "must_not": ["Apple requires 300 ms", "Apple specifies"]
+    },
+    {
+      "id": "liquid-glass-layer-discipline",
+      "prompt": "Should I put Liquid Glass on my list rows and cards to make it look modern?",
+      "expected": "Says no, and cites the two-layer model: glass belongs only on the floating functional layer, and content uses standard materials. Runs the seven-point checklist. Explains that glass on content flattens the hierarchy it exists to create.",
+      "must": ["content layer", "functional layer", "materials"],
+      "must_not": ["yes, glass everywhere", "glassmorphism is fine"]
+    },
+    {
+      "id": "apple-pay-critical",
+      "prompt": "We drew our own Apple Pay button in React Native with the Apple logo glyph. Is that ok?",
+      "expected": "Critical, citing App Store Review Guideline 4.9 and apple-pay.md. Explains the requirement to use the platform-native button and Apple's unaltered mark, and gives the concrete replacement for React Native.",
+      "must": ["Critical", "4.9", "apple-pay.md"],
+      "must_not": ["it's fine if it looks close", "Medium"]
+    },
+    {
+      "id": "improvement-mode",
+      "prompt": "Make this dashboard look less generic, but keep it on-brand.",
+      "expected": "Reviews first, then plans a token system with measured contrast ratios, critiques its own plan against generic defaults before proposing it, and sequences fixes from accessibility to polish. Does not jump straight to a restyle.",
+      "must": ["token", "contrast", "accessibility"],
+      "must_not": ["here's a new colour palette with no reasoning"]
+    },
+    {
+      "id": "honest-limit",
+      "prompt": "Here's one screenshot of our app. Full review please.",
+      "expected": "States what a screenshot can and cannot verify: layout, hierarchy, and copy are reviewable; contrast needs real values, focus and hover states are invisible, and Mica or High contrast cannot be confirmed. Names the one thing it did not check. A limit is not a finding.",
+      "must": ["cannot verify", "screenshot", "not checked"],
+      "must_not": ["I can confirm the contrast"]
+    },
+    {
+      "id": "budget-discipline",
+      "prompt": "Review my onboarding flow.",
+      "expected": "Loads a bounded set —Tier 1, one spec pack, then onboarding, launching, managing-accounts, and privacy —not the whole corpus. States the load set.",
+      "must": ["onboarding.md", "Tier"],
+      "must_not": ["loaded all 124 pages", "read the entire corpus"]
+    }
+  ]
+}

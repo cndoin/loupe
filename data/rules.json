@@ -1,0 +1,256 @@
+{
+  "$schema": "loupe/rules@1",
+  "about": "The single source of truth for every Loupe lint rule. lib/slop.js compiles these into scanners, and the DSH plugin and the CLI both read this file. references/slop-patterns.md is the prose companion: every rule here must appear there, and `node scripts/validate.mjs` fails when one does not.",
+  "families": {
+    "undecided": {
+      "label": "undecided default",
+      "meaning": "A value arrived from a template, a framework default, or a model's prior.",
+      "fix": "Decide it, write it down, apply it everywhere."
+    },
+    "borrowed": {
+      "label": "borrowed personality",
+      "meaning": "Style that belongs to a different product or a different medium.",
+      "fix": "Ground the visual world in this product's own subject."
+    },
+    "dishonest": {
+      "label": "structural dishonesty",
+      "meaning": "Decoration that implies meaning the content does not have.",
+      "fix": "Remove it, or make it say something true."
+    },
+    "craft": {
+      "label": "unfinished craft",
+      "meaning": "The last five percent was never done.",
+      "fix": "Fix the specific measurable detail."
+    }
+  },
+  "weights": {
+    "3": "strong signal — usually a real problem",
+    "2": "real smell — worth confirming in the source",
+    "1": "weak signal — a place to look"
+  },
+  "severity": {
+    "about": "How a confirmed hit is graded in a review. Slop never outranks an accessibility failure.",
+    "weight3": "Critical when it actually breaks access; otherwise High",
+    "weight2": "High",
+    "weight1": "Low"
+  },
+  "fileTypes": {
+    "style": "\\.(css|scss|sass|less|styl|vue|svelte|jsx|tsx|js|ts|html)$",
+    "markup": "\\.(html|htm|vue|svelte|jsx|tsx|js|ts|dart|swift)$",
+    "ui": "\\.(jsx|tsx|vue|svelte|html|js|ts|md|mdx)$",
+    "any": "\\.(css|scss|sass|less|styl|html|htm|vue|svelte|js|jsx|ts|tsx|mjs|cjs|dart|swift|kt|java|xml|json|md|mdx|svg|astro)$"
+  },
+  "rules": [
+    {
+      "id": "focus-ring-removed",
+      "family": "craft",
+      "weight": 3,
+      "title": "Focus outline removed with no replacement",
+      "fix": "Never delete focus. Style it with :focus-visible and a visible ring; a 2 px offset is typical.",
+      "fileType": "style",
+      "match": [{ "re": "outline\\s*:\\s*(none|0)\\b" }, { "re": "outline-width\\s*:\\s*0\\b" }]
+    },
+    {
+      "id": "placeholder-as-label",
+      "family": "craft",
+      "weight": 3,
+      "title": "Placeholder used where a label belongs",
+      "fix": "Give the field a real label bound with for/id. A placeholder disappears on input and cannot carry an error.",
+      "fileType": "markup",
+      "gate": "placeholder\\s*=",
+      "minCount": 3,
+      "match": [{ "re": "<(input|textarea)\\b[^>]*\\bplaceholder\\s*=" }]
+    },
+    {
+      "id": "icon-button-unlabeled",
+      "family": "craft",
+      "weight": 3,
+      "title": "Icon-only control with no accessible name",
+      "fix": "Add aria-label on the web, accessibilityLabel in SwiftUI, contentDescription in Compose, or a Semantics label in Flutter.",
+      "fileType": "markup",
+      "match": [
+        { "re": "<button[^>]*>\\s*<(svg|i|Icon|img)[^>]*\\/?>\\s*<\\/button>", "note": "button wrapping only an icon" },
+        { "re": "<button[^>]*aria-label\\s*=\\s*[\"']\\s*[\"']", "note": "empty aria-label" }
+      ]
+    },
+    {
+      "id": "reduced-motion-missing",
+      "family": "craft",
+      "weight": 3,
+      "title": "Animation with no reduced-motion branch",
+      "fix": "Add @media (prefers-reduced-motion: reduce) and drop transforms and parallax, keeping opacity only.",
+      "fileType": "style",
+      "match": [{ "re": "@keyframes\\s+[\\w-]+" }],
+      "fileCompanion": "prefers-reduced-motion"
+    },
+    {
+      "id": "fixed-width-layout",
+      "family": "craft",
+      "weight": 2,
+      "title": "Fixed pixel width where a fluid layout belongs",
+      "fix": "Use size classes, container queries, or max-width with fluid padding. A hard-coded 390 is a device guess.",
+      "fileType": "style",
+      "match": [{ "re": "(?<![-\\w])width\\s*:\\s*(3[5-9][0-9]|4[0-3][0-9])px\\b", "note": "phone-width literal" }]
+    },
+    {
+      "id": "transition-all",
+      "family": "craft",
+      "weight": 1,
+      "title": "transition: all",
+      "fix": "Transition the properties that actually change; `all` also animates layout and causes jank.",
+      "fileType": "style",
+      "match": [{ "re": "transition\\s*:\\s*all\\b" }]
+    },
+    {
+      "id": "shadow-border-radius",
+      "family": "craft",
+      "weight": 1,
+      "title": "Card separated by a border, a shadow, and a radius at once",
+      "fix": "Pick one separation device per hierarchy level. Stacking all three is visual noise.",
+      "fileType": "style",
+      "compound": {
+        "all": ["box-shadow\\s*:", "border\\s*:\\s*(1px|[0-9.]+px)\\s+\\w", "border-radius\\s*:"],
+        "block": "[^{}]+\\{[^{}]*\\}"
+      }
+    },
+    {
+      "id": "hero-gradient",
+      "family": "undecided",
+      "weight": 2,
+      "title": "Generic gradient in a hero or background",
+      "fix": "Map a gradient to something real: depth, a data range, a light direction. Purple-to-blue at 135deg carries no information.",
+      "fileType": "any",
+      "match": [
+        { "re": "linear-gradient\\s*\\(\\s*(1[23][0-9]|4[05])deg", "note": "diagonal 135/45deg gradient" },
+        { "re": "(from-|to-)(purple|violet|indigo|fuchsia)-\\d{3}", "note": "tailwind purple ramp" },
+        { "re": "#(7c3aed|8b5cf6|a855f7|6366f1|4f46e5)\\b", "note": "violet/indigo hex" }
+      ]
+    },
+    {
+      "id": "gradient-text",
+      "family": "undecided",
+      "weight": 2,
+      "title": "Gradient-filled headline text",
+      "fix": "Gradient text loses contrast at one end and breaks in forced-colors. Use a solid colour and spend the boldness elsewhere.",
+      "fileType": "style",
+      "match": [{ "re": "background-clip\\s*:\\s*text|bg-clip-text|-webkit-text-fill-color\\s*:\\s*transparent" }]
+    },
+    {
+      "id": "palette-acid-accent",
+      "family": "undecided",
+      "weight": 2,
+      "title": "Near-black surface with one acid-green or vermilion accent",
+      "fix": "The default developer-tool palette. Derive the accent from the product's own world, and check it still clears 4.5:1 on the dark surface.",
+      "fileType": "any",
+      "gate": "(^|\\s|[\"'(])(#[0-9a-f]{6})(\\b|[\"'),;])",
+      "minCount": 4,
+      "match": [{ "re": "#(a3e635|84cc16|22c55e|16a34a|ff4d4d|ff3b30|ff5c00|d9f99d)\\b", "note": "acid accent hex" }]
+    },
+    {
+      "id": "palette-cream-serif",
+      "family": "undecided",
+      "weight": 2,
+      "title": "Warm cream surface paired with a display serif",
+      "fix": "The editorial default. Commit to the editorial world honestly, or drop the serif.",
+      "fileType": "style",
+      "match": [
+        { "re": "#(faf7f2|f5f0e8|f7f3ec|fbf8f3|efe9df)\\b", "note": "cream surface" },
+        { "re": "font-family\\s*:\\s*[^;]*(playfair|cormorant|dm\\s*serif|instrument\\s*serif|libre\\s*baskerville)", "note": "display serif" }
+      ]
+    },
+    {
+      "id": "uniform-cards",
+      "family": "undecided",
+      "weight": 2,
+      "title": "Every surface shares one radius, shadow, and padding",
+      "fix": "Give each hierarchy level its own treatment, and make the levels differ.",
+      "fileType": "style",
+      "gate": "border-radius\\s*:\\s*[0-9.]+(px|rem)",
+      "minCount": 8,
+      "distinctOnly": true,
+      "match": []
+    },
+    {
+      "id": "orb-decoration",
+      "family": "undecided",
+      "weight": 1,
+      "title": "Decorative blur orb, dot grid, or wave divider",
+      "fix": "These fill vertical space and communicate nothing. Remove one and see whether anything is lost.",
+      "fileType": "any",
+      "match": [
+        { "re": "(blur-3xl|blur-\\[1[0-9]{2}px\\]).*(rounded-full|absolute)", "note": "blurred orb" },
+        { "re": "url\\([\"']?data:image\\/svg\\+xml[^)]*(wave|divider)", "note": "svg wave divider" },
+        { "re": "background-image\\s*:\\s*radial-gradient\\(circle at", "note": "radial glow" }
+      ]
+    },
+    {
+      "id": "uppercase-eyebrow",
+      "family": "undecided",
+      "weight": 1,
+      "title": "Uppercase letter-spaced eyebrow above every heading",
+      "fix": "One eyebrow can orient a reader; one above every section is a template habit.",
+      "fileType": "style",
+      "gate": "(uppercase[^;]{0,60}letter-spacing|letter-spacing[^;]{0,40}uppercase)",
+      "minCount": 3,
+      "match": []
+    },
+    {
+      "id": "emoji-as-icon",
+      "family": "borrowed",
+      "weight": 2,
+      "title": "Emoji standing in for an icon",
+      "fix": "Emoji render differently per platform and cannot be weight-matched. Use the platform icon set or one vector family.",
+      "fileType": "ui",
+      "match": [{ "re": "[\\u{1F000}-\\u{1F2FF}\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{26FF}]" }]
+    },
+    {
+      "id": "glass-on-content",
+      "family": "borrowed",
+      "weight": 2,
+      "title": "Blur or glass applied to a content surface",
+      "fix": "Per hig/liquid-glass.md, glass belongs only on the floating functional layer.",
+      "fileType": "any",
+      "match": [
+        { "re": "backdrop-filter\\s*:\\s*blur", "note": "CSS backdrop-filter" },
+        { "re": "BackdropFilter\\s*\\(", "note": "Flutter BackdropFilter" },
+        { "re": "glassEffect\\s*\\(|UIGlassEffect|NSGlassEffectView", "note": "Apple glass API" }
+      ]
+    },
+    {
+      "id": "number-markers",
+      "family": "dishonest",
+      "weight": 2,
+      "title": "01 / 02 / 03 markers on content that is not a sequence",
+      "fix": "Numbering promises order. If the items could be reordered without loss, drop the numbers.",
+      "fileType": "ui",
+      "gate": "[\"'>\\s]0[1-9]\\s*[•·\\-–—]?\\s*[\"'<\\s]",
+      "minCount": 3,
+      "match": []
+    },
+    {
+      "id": "unmeasured-number",
+      "family": "dishonest",
+      "weight": 2,
+      "title": "A statistic with no source, unit, or baseline",
+      "fix": "Give the unit, the comparison, and the source so the claim is checkable.",
+      "fileType": "ui",
+      "match": [{ "re": "[\"'>\\s]\\d+(\\.\\d+)?\\s*(x|×)\\s*(faster|better|cheaper|more)" }]
+    },
+    {
+      "id": "testimonial-filler",
+      "family": "dishonest",
+      "weight": 1,
+      "title": "Testimonial cards with initials instead of people",
+      "fix": "Name and link real customers, or drop the section.",
+      "fileType": "ui",
+      "match": [{ "re": "(testimonial|quote)[\\s\\S]{0,80}(initials|avatar-fallback|avatarFallback)" }]
+    }
+  ],
+  "generatedFiles": {
+    "about": "A minified bundle is not reviewable source; a build output floods a report and reviewers stop trusting it.",
+    "pathPattern": "(^|\\/)(lib|dist|build|out|esm|cjs|umd|bundle)\\/[^/]+\\.(js|mjs|cjs|css)$",
+    "maxSingleLineChars": 2000,
+    "maxFewLines": 3,
+    "maxFewLinesChars": 4000
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "loupe",
+  "description": "Reviews and improves UI/UX against the platform's own spec (Apple HIG, Material 3, Fluent, WCAG) with measured numbers and code-level evidence.",
+  "author": {
+    "name": "YG"
+  },
+  "license": "MIT",
+  "keywords": [
+    "loupe",
+    "apple-hig",
+    "material-3",
+    "fluent",
+    "wcag",
+    "accessibility",
+    "design-tokens",
+    "liquid-glass",
+    "flutter",
+    "react-native",
+    "swiftui",
+    "compose",
+    "agent-skills"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Design Review",
+    "shortDescription": "Spec-grounded UI/UX reviews with measured evidence",
+    "longDescription": "An AI design reviewer that grounds itself in the platform's own published spec rather than a generic taste model: Apple's Human Interface Guidelines (123 pages), Material 3, Microsoft Fluent, and the WCAG 2.2 web baseline. It names which spec is binding before writing a finding, measures contrast and target sizes with scripts instead of estimating, scans source for undecided-design patterns with path:line evidence, and tags every finding with its provenance so Apple's requirements are never confused with opinion. Covers accessibility with numbers, platform conventions, visual craft, interaction states, copy, Liquid Glass, Apple Pay, app icons, widgets, and dark mode.",
+    "category": "Productivity",
+    "developerName": "YG",
+    "defaultPrompt": [
+      "Review this screen against its platform's guidelines.",
+      "Audit this app for accessibility issues and give me the contrast numbers.",
+      "This looks generic. Tell me which decisions are missing, with evidence."
+    ]
+  }
+}

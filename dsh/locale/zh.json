@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Loupe 设计审查",
+    "description": "先确定以哪个规范为准，再写结论的设计审查工具。可测量对比度、扫描「没被决定过」的设计，内置 Apple HIG、Material 3、Fluent、WCAG 共 124 页指南。",
+    "detail": "docs/DETAIL.md"
+  }
+}

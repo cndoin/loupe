@@ -1,0 +1,19 @@
+{
+  "name": "loupe",
+  "interface": {
+    "displayName": "Design Review"
+  },
+  "plugins": [
+    {
+      "name": "loupe",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
