@@ -23,8 +23,13 @@ import { scanPath } from '../lib/slop.js';
 
 export const name = 'loupe';
 
-/** Declare the service this plugin needs so activation order is explicit. */
-export const inject = ['tools'];
+/**
+ * Declare every service this plugin reads so activation order is explicit and Cordis can
+ * reject the row at load time rather than throwing mid-apply. `tools` registers the five
+ * tool definitions; `systemPrompt` carries the one paragraph that tells the agent to call
+ * loupe_spec first.
+ */
+export const inject = ['tools', 'systemPrompt'];
 
 /** Helper: build the JSON-schema fragment Loupe uses for every tool result. */
 const stringArray = (description) => ({ type: 'array', items: { type: 'string' }, description });
