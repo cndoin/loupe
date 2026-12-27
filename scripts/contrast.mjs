@@ -18,9 +18,9 @@
 
 import { readFileSync } from 'node:fs';
 import { tokens } from '../lib/data.js';
-import { ColorError, evaluate, suggest } from '../lib/contrast.js';
+import { ColorError, evaluate, evaluatePairLines, suggest } from '../lib/contrast.js';
 
-const HELP = `contrast.mjs - WCAG contrast, computed
+const HELP = `contrast.mjs - contrast with Apple HIG text guidance (for WCAG text use loupe.mjs contrast --pack web)
 
 Usage
   node scripts/contrast.mjs <foreground> <background> [options]
@@ -29,10 +29,10 @@ Usage
 
 Options
   --size <pt>        type size in points; picks the 4.5:1 or 3:1 threshold
-  --weight <w>       regular | medium | semibold | bold; bold lowers the threshold to 3:1
+  --weight <w>       regular | medium | semibold | bold; Apple HIG bold threshold is 3:1
   --ui               grade as a non-text element (WCAG 1.4.11, 3:1)
   --json             machine-readable output
-  --pairs <file>     one "fg bg [size] [weight]" pair per line; # comments allowed
+  --pairs <file>     one "fg bg [size] [weight] [ui]" pair per line; # comments
   --palette <list>   every combination in a comma-separated color list
   -h, --help         this text
 
@@ -45,6 +45,16 @@ Exit codes: 0 all pass, 1 at least one fails, 2 bad input.
 function fail(message) {
   process.stderr.write(`contrast: ${message}\n`);
   process.exit(2);
+}
+
+function readPairs(opts, tokens) {
+  let text;
+  try {
+    text = readFileSync(opts.pairs, 'utf8');
+  } catch {
+    fail(`cannot read pairs file "${opts.pairs}"`);
+  }
+  return evaluatePairLines(text, opts, tokens);
 }
 
 function parseArgs(argv) {
@@ -112,26 +122,7 @@ function main() {
         }
       }
     } else if (opts.pairs) {
-      const text = readFileSync(opts.pairs, 'utf8');
-      for (const raw of text.split(/\r?\n/)) {
-        const line = raw.replace(/#(?![0-9a-fA-F]{3,8}\b).*$/, '').trim();
-        if (!line) continue;
-        const [fg, bg, ...rest] = line.split(/\s+/);
-        // Trailing tokens are optional and order-independent: \"ui\" is a flag, a number is
-        // the type size, anything else is a weight. A size of 0 means \"unknown\".
-        const asUi = rest.includes('ui');
-        const sizeToken = rest.find((t) => t !== 'ui' && Number.isFinite(Number(t)));
-        const weightToken = rest.find((t) => t !== 'ui' && !Number.isFinite(Number(t)));
-        const size = sizeToken !== undefined && Number(sizeToken) > 0 ? Number(sizeToken) : undefined;
-        const weight = weightToken;
-        if (!fg || !bg) fail(`bad pair line: "${raw.trim()}"`);
-        results.push(evaluate(fg, bg, {
-          ...opts,
-          ui: opts.ui || asUi,
-          sizePt: size ? Number(size) : opts.sizePt,
-          weight: weight || opts.weight,
-        }, T));
-      }
+      results = readPairs(opts, T).map(({ result }) => result);
     } else {
       const [fg, bg] = opts.positional;
       if (!fg || !bg) {

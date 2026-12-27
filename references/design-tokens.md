@@ -10,7 +10,7 @@
 | Tag | Meaning | May it be graded? |
 | --- | --- | --- |
 | `apple-hig` | Published by Apple on the page named. Quoted or directly tabulated. | Yes —blocking |
-| `wcag` | WCAG 2.2 success criterion. Apple's own contrast numbers match WCAG AA. | Yes —blocking |
+| `wcag` | WCAG 2.2 success criterion. Do not conflate its large-text definition with Apple’s contrast guidance. | Yes —blocking |
 | `platform` | Published by another platform's guidelines (Material, Fluent). | Yes —within that platform |
 | `community` | Widely used, not published by any vendor. Useful, but never a defect on its own. | No —a note |
 | `judgment` | This skill's opinion. Say so in the finding. | No —a note |
@@ -35,13 +35,15 @@ Body text below the minimum is **Critical**. Body text below the default is High
 
 ### Contrast
 
-`apple-hig` —`hig/accessibility.md —Color and effects`, matching WCAG 2.2 SC 1.4.3 (AA)
+`apple-hig` —`hig/accessibility.md —Color and effects`, [Apple Accessibility Inspector guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility#Color-and-effects)
 
 | Text size | Weight | Minimum ratio |
 | --- | --- | --- |
 | Up to 17 pt | All | 4.5:1 |
 | 18 pt and above | All | 3:1 |
 | Any size | Bold | 3:1 |
+
+[WCAG 2.2 SC 1.4.3](https://www.w3.org/TR/WCAG22/#contrast-minimum) and its [large-scale text definition](https://www.w3.org/TR/WCAG22/#dfn-large-scale) separately define large-scale roman text as at least 18 pt, or 14 pt bold. Select the web pack to use that definition instead of the Apple bold exception; otherwise body text needs 4.5:1. Measure the actual delivered size for other scripts.
 
 Compute it, don't estimate it:
 

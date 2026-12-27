@@ -45,7 +45,9 @@ node scripts/loupe.mjs contrast --palette "#111827,#ffffff,#6b7280,#f3f4f6"
 #   6/12 pairs pass
 ```
 
-阈值按字号自动选择：17 pt 及以下 4.5:1，18 pt 及以上或粗体 3:1，非文字元素（控件边界、焦点环、有含义的图标）3:1。半透明颜色会先合成到背景上再计算，假设会被明确写出来——不会悄悄给出一个没有意义的比值。
+默认使用 Apple HIG 的对比度指导：17 pt 及以下 4.5:1，18 pt 及以上或粗体 3:1；这不等于 WCAG 网页合规。网页使用 `node scripts/loupe.mjs contrast "#868c96" "#fff" --pack web --size 12 --weight bold`（或 `review --pack web`），按 WCAG 2.2 SC 1.4.3：大字至少 18 pt 或 14 pt 粗体，否则 4.5:1。非文字元素（控件边界、焦点环、有含义的图标）按 WCAG SC 1.4.11 的 3:1。半透明颜色会先合成到背景上再计算，假设会被明确写出来——不会悄悄给出一个没有意义的比值。 如果计算使用小数 RGB 通道，呈现后的颜色证据保留为可解析的 `rgb(...)`，不舍入成不同的十六进制颜色。
+
+批量 `--pairs <file>` 与综合 `review --pairs <file>` 共用同一解析器：每行 `fg bg [size] [weight] [ui]`，选项顺序不限；粗细必须是 `regular`、`normal`、`medium`、`semibold`、`bold`、`heavy` 或 `black`（不区分大小写）。支持含空格的 `rgb()` / `rgba()`。独立注释用 `# ` 开头，行尾可加 `# 注释`。输入错误会返回状态 2 并注明行号，不会静默丢掉错误行而生成通过报告。
 
 ### 三、标注出处，杜绝编造
 
@@ -191,7 +193,7 @@ node scripts/loupe.mjs scan src/ --min-weight 2
 ## 自检
 
 ```bash
-node scripts/test.mjs                        # 48 项回归测试
+node scripts/test.mjs                        # 58 项回归测试
 node scripts/validate.mjs --strict --routes  # 数据、交叉引用、插件清单
 ```
 

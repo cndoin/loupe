@@ -157,9 +157,9 @@ export function apply(ctx) {
   ctx.effect(() => ctx.tools.register({
     name: 'loupe_contrast',
     description:
-      'Compute WCAG contrast for colour pairs and grade them against the right threshold for the type size. '
-      + 'Use this instead of describing text as hard to read. Thresholds: 4.5:1 up to 17 pt, 3:1 at 18 pt and '
-      + 'above or for bold text, 3:1 for non-text elements. Accepts a palette to check every pair at once.',
+      'Compute contrast for colour pairs with Apple HIG text thresholds by default; select pack web for WCAG 2.2 SC 1.4.3. '
+      + 'Apple uses 3:1 for bold at any size; WCAG large-scale roman text needs 18 pt or 14 pt bold. '
+      + 'Non-text elements use the WCAG 3:1 threshold. Accepts a palette to check every pair at once.',
     parameters: {
       type: 'object',
       properties: {
@@ -171,14 +171,15 @@ export function apply(ctx) {
             properties: {
               foreground: { type: 'string', description: 'Text or icon colour: #rgb, #rrggbb, #rrggbbaa, rgb(), rgba(), or a CSS name.' },
               background: { type: 'string', description: 'Backdrop colour.' },
-              sizePt: { type: 'number', description: 'Type size in points. Omit when unknown; the 4.5:1 body threshold applies.' },
-              weight: { type: 'string', enum: ['regular', 'medium', 'semibold', 'bold'], description: 'Bold or semibold takes the 3:1 threshold at any size.' },
+              sizePt: { type: 'number', description: 'Type size in points. Omit when unknown; WCAG treats it as body text; Apple guidance still permits bold text.' },
+              weight: { type: 'string', enum: ['regular', 'medium', 'semibold', 'bold'], description: 'The Apple default treats bold and semibold as 3:1; Apple’s table says bold. WCAG needs at least 14 pt bold or 18 pt.' },
               label: { type: 'string', description: 'Where this pair came from, such as "settings row secondary text".' },
             },
             required: ['foreground', 'background'],
             additionalProperties: false,
           },
         },
+        pack: { type: 'string', enum: ['apple', 'web'], description: 'Apple HIG guidance (default), or WCAG 2.2 web baseline. Choose from the binding spec.' },
         palette: stringArray('Instead of pairs: a colour list to grade in every combination.'),
         ui: { type: 'boolean', description: 'Grade as a non-text element: control boundary, focus ring, meaningful icon. Uses the 3:1 non-text threshold.' },
       },
@@ -198,6 +199,10 @@ export function apply(ctx) {
         const v = /** @type {any} */ (value);
         const lines = [];
         for (const r of v.results) {
+          if (r.error) {
+            lines.push(`${r.foreground} on ${r.background} -> INVALID (${r.error})`);
+            continue;
+          }
           const ratio = Number.isInteger(r.ratio) ? `${r.ratio}.0` : `${r.ratio}`;
           lines.push(`${r.label ? `${r.label}: ` : ''}${r.foreground} on ${r.background}  ->  ${ratio}:1  ` +
             `${r.pass ? 'PASS' : 'FAIL'}  (needs ${r.required}:1; ${r.reason})`);
@@ -211,7 +216,11 @@ export function apply(ctx) {
     async execute(args) {
       const input = /** @type {any} */ (args || {});
       const results = [];
-      const opts = { ui: Boolean(input.ui) };
+      const opts = { ui: Boolean(input.ui), pack: input.pack };
+      const invalid = (error, foreground, background, label = null) => ({
+        error: error.message, foreground, background, label, pass: false,
+        ratio: null, required: null, reason: 'unparseable colour', margin: null, assumptions: [],
+      });
 
       const pairs = Array.isArray(input.pairs) ? input.pairs : [];
       for (const pair of pairs) {
@@ -220,7 +229,7 @@ export function apply(ctx) {
           results.push({ ...r, label: pair.label || null });
         } catch (error) {
           if (error instanceof ColorError) {
-            results.push({ error: error.message, foreground: pair.foreground, background: pair.background, pass: false, ratio: 0, required: 4.5, reason: 'unparseable colour', margin: 0, assumptions: [], label: pair.label || null });
+            results.push(invalid(error, pair.foreground, pair.background, pair.label || null));
           } else throw error;
         }
       }
@@ -232,8 +241,10 @@ export function apply(ctx) {
             if (i === j) continue;
             try {
               results.push({ ...evaluate(palette[i], palette[j], opts, T), label: `${palette[i]} on ${palette[j]}` });
-            } catch {
-              // A bad palette entry is reported once by the pair path; skip duplicates here.
+            } catch (error) {
+              // A palette-only request still needs evidence for every ungradable pair.
+              if (!(error instanceof ColorError)) throw error;
+              results.push(invalid(error, palette[i], palette[j]));
             }
           }
         }
@@ -245,9 +256,12 @@ export function apply(ctx) {
 
       const failing = results.filter((r) => !r.pass).length;
       const passed = results.length - failing;
+      const invalidCount = results.filter((r) => r.error).length;
       const verdict = failing === 0
         ? `All ${results.length} pair(s) pass.`
-        : `${failing} of ${results.length} pair(s) fail. Report these with their ratios; do not describe them as hard to read.`;
+        : invalidCount
+          ? `${failing} of ${results.length} pair(s) did not pass; ${invalidCount} invalid pair(s) have no measured ratio. Report only measured ratios and identify invalid input separately.`
+          : `${failing} of ${results.length} pair(s) fail. Report these with their ratios; do not describe them as hard to read.`;
       return { results, failing, passed, verdict };
     },
   }), 'loupe: contrast measurement');

@@ -15,7 +15,9 @@
  * Zero dependencies. Node 18 or newer.
  */
 
-import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -115,6 +117,40 @@ check('rgb() and named colours parse', () => {
   return 'rgb + named';
 });
 
+check('fractional numeric RGB keeps exact rendered evidence instead of invalid hex', () => {
+  const fg = 'rgb(153.5 153.5 153.5)';
+  const bg = 'rgb(255 254.25 254.5)';
+  const result = evaluate(fg, bg, {}, T);
+  eq(result.foregroundRendered, fg, 'foreground evidence');
+  eq(result.backgroundRendered, bg, 'background evidence');
+  eq(toHex(parseColor(fg)), '#9a9a9a', 'explicit 8-bit conversion');
+  eqRatio(result.ratioExact, contrastRatio(parseColor(fg), parseColor(bg)), 'round-trip ratio', 0.0001);
+  eq(result.pass, false, 'pass');
+  return `${result.foregroundRendered} on ${result.backgroundRendered}`;
+});
+
+check('fractional RGB fails normally in both real contrast CLI formats', () => {
+  const fg = 'rgb(153.5 153.5 153.5)';
+  const commands = [['loupe.mjs', 'contrast'], ['contrast.mjs']];
+  let expected;
+  for (const [script, ...args] of commands) {
+    const run = (extra) => spawnSync(process.execPath, [join(ROOT, 'scripts', script),
+      ...args, fg, '#fff', ...extra], { encoding: 'utf8' });
+    const plain = run([]);
+    eq(plain.status, 1, `${script} finding status`);
+    if (!plain.stdout.includes('FAIL') || !plain.stdout.includes('darken the text')) throw new Error(plain.stdout + plain.stderr);
+    if (/ColorError|at suggest/.test(plain.stderr)) throw new Error(plain.stderr);
+    const json = run(['--json']);
+    eq(json.status, 1, `${script} JSON status`);
+    const result = JSON.parse(json.stdout);
+    eq(result.foregroundRendered, fg, 'valid rendered CSS');
+    eq(result.ratioExact, 2.8314, 'ratio unchanged');
+    if (expected) eq(JSON.stringify(result), JSON.stringify(expected), 'same engine result');
+    expected = result;
+  }
+  return 'both CLI formats, exact ratio 2.8314:1';
+});
+
 check('an unparseable colour raises ColorError, not a wrong number', () => {
   let threw = false;
   try {
@@ -125,6 +161,265 @@ check('an unparseable colour raises ColorError, not a wrong number', () => {
   eq(threw, true, 'ColorError thrown');
   return 'ColorError';
 });
+
+// Exercise the real entry points: contrast and review must agree on pairs,
+// and all malformed files must fail instead of producing a clean report.
+const PAIR_COMMANDS = [
+  ['loupe contrast', 'loupe.mjs', ['contrast']],
+  ['standalone contrast', 'contrast.mjs', []],
+  ['loupe review', 'loupe.mjs', ['review', '--pack', 'web']],
+];
+
+function withPairFile(contents, fn) {
+  const directory = mkdtempSync(join(tmpdir(), 'loupe-pairs-'));
+  const file = join(directory, 'pairs.txt');
+  try {
+    if (contents !== null) writeFileSync(file, contents);
+    const run = (entry, extra = []) => {
+      const [label, script, args] = entry;
+      const proc = spawnSync(process.execPath, [join(ROOT, 'scripts', script),
+        ...args, '--pairs', file, '--json', ...extra], { encoding: 'utf8' });
+      if (proc.error) throw proc.error;
+      if (proc.signal) throw new Error(`${label} terminated by ${proc.signal}`);
+      return { ...proc, label };
+    };
+    return fn(run, file);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+check('all pair CLIs recognize ui before or after size and weight', () => withPairFile(
+  '#868c96 #ffffff ui\n#868c96 #ffffff ui 11 regular\n#868c96 #ffffff 11 regular ui\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 0, r.label);
+      const json = JSON.parse(r.stdout);
+      if (entry[0] === 'loupe review') {
+        eq(json.findings.length, 0, 'review findings');
+        eq(json.measured.contrast, '3 pair(s)', 'review measurements');
+      } else {
+        eq(json.results.length, 3, 'results');
+        for (const row of json.results) {
+          eq(row.required, 3, 'required');
+          eq(row.pass, true, 'pass');
+        }
+      }
+    }
+    return '3 actual CLI entry points agree';
+  },
+));
+
+check('pair CLI accepts whitespace inside rgb() and reports review line evidence', () => withPairFile(
+  '# explanatory comment\r\n\r\nrgb(153, 153, 153) #ffffff 17 regular # note\r\n',
+  (run, file) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 1, r.label);
+      const json = JSON.parse(r.stdout);
+      if (entry[0] === 'loupe review') {
+        eq(json.findings.length, 1, 'findings');
+        eq(json.findings[0].where, `${file}:3`, 'file and line');
+      } else {
+        eq(json.ratio, 2.85, 'ratio');
+        eq(json.required, 4.5, 'required');
+      }
+    }
+  },
+));
+
+check('fractional RGB pair file stays valid across contrast and review', () => withPairFile(
+  'rgb(153.5 153.5 153.5) #fff 17 regular\n',
+  (run, file) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 1, r.label);
+      const json = JSON.parse(r.stdout);
+      if (entry[0] === 'loupe review') {
+        eq(json.findings.length, 1, 'review findings');
+        eq(json.findings[0].where, `${file}:1`, 'review evidence line');
+        if (!json.findings[0].what.includes('2.83:1')) throw new Error(json.findings[0].what);
+      } else {
+        eq(json.foregroundRendered, 'rgb(153.5 153.5 153.5)', 'rendered foreground');
+        eq(json.ratioExact, 2.8314, 'same ratio');
+      }
+    }
+    return '3 actual batch/review CLIs';
+  },
+));
+
+check('invalid numeric RGB syntax cannot yield a passing measurement', () => {
+  for (const color of ['rgb(0 0 0 / 1 999)', 'rgb(0, ,0,0)', 'rgb(0 0 0 1)',
+    'rgb(0,0,0 / .5)', 'rgb(0x0 0 0)', 'rgb(0 0 0 /)', 'rgb(0,0,0,)']) {
+    for (const [script, ...args] of [['loupe.mjs', 'contrast'], ['contrast.mjs']]) {
+      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', script), ...args, color, '#fff', '--json'], { encoding: 'utf8' });
+      eq(r.status, 2, `${script}: ${color}`);
+      eq(r.stdout, '', 'no measurement');
+      if (!r.stderr.includes('bad rgb()')) throw new Error(r.stderr);
+    }
+  }
+  for (const color of ['rgb(153.5 153.5 153.5)', 'rgb(0 0 0 / .5)', 'rgba(0,0,0,0.5)', 'rgb(0, 0, 0, .5)', 'rgb(0e0 +0 0)']) {
+    const result = evaluate(color, '#fff', {}, T);
+    eq(Number.isFinite(result.ratio), true, `valid ${color}`);
+  }
+  return 'invalid syntax rejected, valid decimal/alpha forms retained';
+});
+
+check('malformed RGB aborts every batch CLI with line evidence', () => withPairFile(
+  '#000 #fff\nrgb(0 0 0 / 1 999) #fff\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      eq(r.stdout, '', 'no false measurement');
+      if (!r.stderr.includes('pair line 2: bad rgb()')) throw new Error(r.stderr);
+    }
+  },
+));
+
+check('Apple guidance and WCAG web text thresholds are visibly distinct', () => {
+  const fg = '#868c96', bg = '#fff';
+  const apple = evaluate(fg, bg, {sizePt: 12, weight: 'bold'}, T);
+  eq(apple.required, 3, 'Apple unchanged');
+  eq(apple.pass, true, 'Apple pass');
+  eq(apple.provenance, 'apple-hig', 'Apple provenance only');
+  const web = evaluate(fg, bg, {sizePt: 12, weight: 'bold', pack: 'web'}, T);
+  eq(web.required, 4.5, 'WCAG small bold');
+  eq(web.pass, false, 'WCAG fail');
+  eq(web.provenance, 'wcag', 'WCAG provenance');
+  eq(web.ratioExact, apple.ratioExact, 'same measured contrast');
+  eq(evaluate(fg, bg, {sizePt: 14, weight: 'bold', pack: 'web'}, T).required, 3, 'WCAG large bold');
+  eq(evaluate(fg, bg, {sizePt: 14, weight: 'semibold', pack: 'web'}, T).required, 4.5, 'semibold conservatively not bold');
+  eq(evaluate(fg, bg, {weight: 'bold', pack: 'web'}, T).required, 4.5, 'WCAG unknown size');
+  eq(evaluate(fg, bg, {sizePt: 18, pack: 'web'}, T).required, 3, 'WCAG large regular');
+  const run = (pack) => spawnSync(process.execPath, [join(ROOT, 'scripts', 'loupe.mjs'), 'contrast', fg, bg,
+    '--size', '12', '--weight', 'bold', '--pack', pack, '--json'], { encoding: 'utf8' });
+  eq(run('apple').status, 0, 'actual Apple CLI status');
+  eq(run('web').status, 1, 'actual web CLI status');
+  return 'same ratio, policy-specific threshold and provenance';
+});
+
+check('web review flags small bold and Apple review retains its guidance', () => withPairFile(
+  '#868c96 #fff 12 bold\n',
+  (run) => {
+    const web = run(PAIR_COMMANDS[2]);
+    eq(web.status, 1, 'web review fail');
+    const finding = JSON.parse(web.stdout).findings[0];
+    eq(finding.provenance, 'wcag', 'finding provenance');
+    if (!finding.cite.includes('SC 1.4.3')) throw new Error(finding.cite);
+    const apple = run(PAIR_COMMANDS[2], ['--pack', 'apple']);
+    eq(apple.status, 0, 'Apple review pass');
+    eq(JSON.parse(apple.stdout).findings.length, 0, 'Apple finding count');
+    const inferred = run(['detected web review', 'loupe.mjs', ['review', '--name', 'web landing']]);
+    eq(inferred.status, 1, 'detected web review fail');
+    return 'explicit and detected review packs';
+  },
+));
+
+check('one invalid row aborts the whole batch with its line number', () => withPairFile(
+  '# comment\n#000 #fff\nbadcolor #fff\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      eq(r.stdout, '', 'no misleading successful report');
+      if (!r.stderr.includes('pair line 3:')) throw new Error(r.stderr);
+    }
+  },
+));
+
+check('malformed leading hex and missing background cannot disappear as comments', () => {
+  for (const contents of ['#zzzzzz #fff\n', '#000\n']) withPairFile(contents, (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      if (!r.stderr.includes('pair line 1:')) throw new Error(r.stderr);
+    }
+  });
+});
+
+check('a comment-only pair file is not a successful zero-pair review', () => withPairFile(
+  '# no colors here\n\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      if (!r.stderr.includes('no color pairs')) throw new Error(r.stderr);
+    }
+  },
+));
+
+check('ambiguous pair modifiers are rejected', () => withPairFile(
+  '#868c96 #ffffff ui 17 18\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      if (!r.stderr.includes('duplicate size')) throw new Error(r.stderr);
+    }
+  },
+));
+
+check('batch weights must match an accepted name exactly', () => {
+  for (const token of ['notbold', 'NaN', 'Infinity', 'semiboldd', 'weight']) withPairFile(
+    `#868c96 #fff ${token}\n`,
+    (run) => {
+      for (const entry of PAIR_COMMANDS) {
+        const r = run(entry);
+        eq(r.status, 2, r.label);
+        eq(r.stdout, '', 'no false pass');
+        if (!r.stderr.includes(`pair line 1: unknown weight "${token}"`)) throw new Error(r.stderr);
+      }
+    },
+  );
+});
+
+check('batch accepts supported weight names case-insensitively and in either order', () => withPairFile(
+  ['#868c96 #fff 11 regular', '#868c96 #fff NORMAL 11', '#868c96 #fff 11 medium',
+    '#868c96 #fff SemiBold 11', '#868c96 #fff 11 bold', '#868c96 #fff HEAVY 11',
+    '#868c96 #fff 11 black'].join('\n'),
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 1, r.label);
+      const json = JSON.parse(r.stdout);
+      if (entry[0] === 'loupe review') {
+        eq(json.measured.contrast, '7 pair(s)', 'measurement count');
+        eq(json.findings.length, 7, 'WCAG does not grant large-text threshold to 11 pt bold');
+      } else {
+        eq(json.results.length, 7, 'results count');
+        eq(json.results.slice(0, 3).every(row => row.required === 4.5 && !row.pass), true, 'regular weights');
+        eq(json.results.slice(3).every(row => row.required === 3 && row.pass), true, 'bold weights');
+      }
+    }
+  },
+));
+
+check('batch default flags reject unknown weight and invalid size', () => withPairFile(
+  '#000 #fff\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      for (const extra of [['--weight', 'notbold'], ['--size', 'NaN'], ['--size', '-1']]) {
+        const r = run(entry, extra);
+        eq(r.status, 2, r.label);
+        eq(r.stdout, '', 'no false pass');
+        if (!r.stderr.includes(extra[0] === '--weight' ? 'unknown weight' : 'bad --size')) throw new Error(r.stderr);
+      }
+    }
+  },
+));
+
+check('a missing pairs file exits with the documented bad-input status', () => withPairFile(
+  null,
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      if (!r.stderr.includes('cannot read pairs file')) throw new Error(r.stderr);
+    }
+  },
+));
 
 // ---------------------------------------------------------------------------
 // 2. Threshold selection. The size decides which ratio applies.
@@ -421,6 +716,30 @@ check('the plugin registers exactly its five tools and one prompt section', asyn
     throw new Error("inject does not include 'systemPrompt': activation fails without it");
   }
   return `${EXPECTED_TOOLS.length} tools + prompt section`;
+});
+
+// Execute the real registered DSH tool against a synthetic minimal host.
+const { apply: applyLoupe } = await import('../dsh/index.js');
+const registeredTools = new Map();
+applyLoupe({
+  effect(fn) { return fn(); },
+  tools: { register(tool) { registeredTools.set(tool.name, tool); return () => {}; } },
+  systemPrompt: { section() { return () => {}; } },
+});
+const contrastTool = registeredTools.get('loupe_contrast');
+const pluginApple = await contrastTool.execute({pairs:[{foreground:'#868c96', background:'#fff', sizePt:12, weight:'bold'}]});
+const pluginWeb = await contrastTool.execute({pack:'web', pairs:[{foreground:'#868c96', background:'#fff', sizePt:12, weight:'bold'}]});
+const pluginInvalid = await contrastTool.execute({palette:['rgb(0, ,0,0)', '#000', '#fff']});
+check('actual DSH tool distinguishes text policies and never hides invalid palette pairs', () => {
+  eq(pluginApple.results[0].pass, true, 'default Apple plugin pass');
+  eq(pluginApple.results[0].provenance, 'apple-hig', 'Apple provenance');
+  eq(pluginWeb.results[0].pass, false, 'web plugin fail');
+  eq(pluginWeb.results[0].provenance, 'wcag', 'web provenance');
+  eq(pluginInvalid.results.length, 6, 'all ordered pairs accounted for');
+  eq(pluginInvalid.failing, 4, 'four invalid pairs');
+  eq(pluginInvalid.results.filter(r => r.error && r.ratio === null).length, 4, 'invalid pairs unmeasured');
+  if (pluginInvalid.verdict.startsWith('All ')) throw new Error(pluginInvalid.verdict);
+  return 'mock host, real registered tool';
 });
 
 check('the bundle manifest promises only files that exist', () => {

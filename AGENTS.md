@@ -51,6 +51,7 @@ in a second place, stop: put it in `data/` and read it from there.
    node scripts/loupe.mjs contrast "#<fg>" "#<bg>" --size <pt> [--weight <w>] [--ui]
    node scripts/loupe.mjs scan <path> --min-weight 2
    ```
+   For web text use `--pack web` (or the web review pack); the default Apple HIG bold rule is not WCAG 1.4.3.
 5. Quote the guideline and cite it as `file.md > Heading`. Tag every finding `apple-hig`, `wcag`,
    `platform`, `community`, or `judgment`. `community` and `judgment` can never be Critical.
 6. Write the report in the `SKILL.md` format: header, Summary, Critical, Improvements, Craft notes,
@@ -140,7 +141,8 @@ deliberate: ambiguous paths are how a routed file goes missing.
   that order so the character class is valid. Dingbats (`U+2700-27BF`) are excluded, because a
   checkmark or an arrow in a string is text, not an icon decision.
 - **A pair line is order-independent.** `"fg bg [size] [weight] [ui]"` — `ui` is a flag, a number is
-  the size, anything else is the weight, and a size of 0 means unknown. Parsing by position once put
+  the size, a named weight must be one of `regular`, `normal`, `medium`, `semibold`, `bold`,
+  `heavy`, or `black` (case-insensitive), and a size of 0 means unknown. Parsing by position once put
   `ui` into the weight slot and graded a control boundary as 0 pt body text.
 - **`ui` short-circuits the size threshold.** A non-text element is graded against
   `contrast.nonTextRatio` (3:1) regardless of the size supplied, per WCAG 1.4.11.
