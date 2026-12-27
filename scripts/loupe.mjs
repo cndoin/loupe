@@ -34,7 +34,7 @@ Usage
 
 Commands
   spec <request>        Which spec is binding, and what to load before writing a finding
-  contrast <fg> <bg>    WCAG contrast with the threshold the size implies
+  contrast <fg> <bg>    Contrast with Apple HIG guidance by default; --pack web uses WCAG text thresholds
   scan <path>           Undecided-design patterns with path:line evidence
   doc <page>            Read one guidance page
   about                 Packs, provenance tags, rule families, what platforms don't publish
@@ -157,7 +157,7 @@ function cmdContrast(opts) {
     } else {
       const [, fg, bg] = opts.positional;
       if (!fg || !bg) fail('give a foreground and a background color');
-      results = [evaluate(fg, bg, { ui: opts.ui, sizePt: opts.sizePt, weight: opts.weight }, T)];
+      results = [evaluate(fg, bg, { ui: opts.ui, sizePt: opts.sizePt, weight: opts.weight, pack: opts.pack }, T)];
     }
   } catch (error) {
     if (error instanceof ColorError) fail(error.message);
@@ -260,7 +260,7 @@ function cmdReview(opts) {
   if (opts.pairs) {
     let rows;
     try {
-      rows = readPairs(opts, T);
+      rows = readPairs({ ...opts, pack: detected.pack?.id ?? opts.pack }, T);
     } catch (error) {
       if (error instanceof ColorError) fail(error.message);
       throw error;
@@ -269,6 +269,9 @@ function cmdReview(opts) {
       if (!result.pass) addFinding(review, findingFromContrast(result, { where: `${opts.pairs}:${line}` }));
     }
     review.measured.contrast = `${rows.length} pair(s)`;
+    const note = rows.flatMap(({ result }) => result.assumptions).find(line => line.startsWith('no text contrast policy implemented'));
+    if (note) review.platformNotes.push(note);
+    if (rows.some(({ result }) => result.provenance === 'apple-hig')) review.platformNotes.push('Text contrast is graded by Apple HIG guidance, not a WCAG web conformance claim.');
   }
 
   // Source patterns.

@@ -51,6 +51,7 @@ in a second place, stop: put it in `data/` and read it from there.
    node scripts/loupe.mjs contrast "#<fg>" "#<bg>" --size <pt> [--weight <w>] [--ui]
    node scripts/loupe.mjs scan <path> --min-weight 2
    ```
+   For web text use `--pack web` (or the web review pack); the default Apple HIG bold rule is not WCAG 1.4.3.
 5. Quote the guideline and cite it as `file.md > Heading`. Tag every finding `apple-hig`, `wcag`,
    `platform`, `community`, or `judgment`. `community` and `judgment` can never be Critical.
 6. Write the report in the `SKILL.md` format: header, Summary, Critical, Improvements, Craft notes,

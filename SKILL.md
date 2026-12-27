@@ -156,7 +156,7 @@ node scripts/loupe.mjs contrast "#<foreground>" "#<background>" --size <pt> --we
 node scripts/loupe.mjs scan <path> --min-weight 2
 ```
 
-The contrast call replaces every "hard to read" with a ratio and a threshold. The scanner call
+Select `--pack web` (or `pack: "web"` in `loupe_contrast`) for WCAG web text; the default Apple HIG bold rule is separate. The contrast call replaces every "hard to read" with a ratio and a threshold. The scanner call
 replaces every "feels generic" with a rule id and a `path:line`. A finding you cannot measure is
 `judgment`, and you say so.
 

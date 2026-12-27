@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs';
 import { tokens } from '../lib/data.js';
 import { ColorError, evaluate, evaluatePairLines, suggest } from '../lib/contrast.js';
 
-const HELP = `contrast.mjs - WCAG contrast, computed
+const HELP = `contrast.mjs - contrast with Apple HIG text guidance (for WCAG text use loupe.mjs contrast --pack web)
 
 Usage
   node scripts/contrast.mjs <foreground> <background> [options]
@@ -29,7 +29,7 @@ Usage
 
 Options
   --size <pt>        type size in points; picks the 4.5:1 or 3:1 threshold
-  --weight <w>       regular | medium | semibold | bold; bold lowers the threshold to 3:1
+  --weight <w>       regular | medium | semibold | bold; Apple HIG bold threshold is 3:1
   --ui               grade as a non-text element (WCAG 1.4.11, 3:1)
   --json             machine-readable output
   --pairs <file>     one "fg bg [size] [weight] [ui]" pair per line; # comments

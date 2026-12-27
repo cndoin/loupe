@@ -249,6 +249,74 @@ check('fractional RGB pair file stays valid across contrast and review', () => w
   },
 ));
 
+check('invalid numeric RGB syntax cannot yield a passing measurement', () => {
+  for (const color of ['rgb(0 0 0 / 1 999)', 'rgb(0, ,0,0)', 'rgb(0 0 0 1)',
+    'rgb(0,0,0 / .5)', 'rgb(0x0 0 0)', 'rgb(0 0 0 /)', 'rgb(0,0,0,)']) {
+    for (const [script, ...args] of [['loupe.mjs', 'contrast'], ['contrast.mjs']]) {
+      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', script), ...args, color, '#fff', '--json'], { encoding: 'utf8' });
+      eq(r.status, 2, `${script}: ${color}`);
+      eq(r.stdout, '', 'no measurement');
+      if (!r.stderr.includes('bad rgb()')) throw new Error(r.stderr);
+    }
+  }
+  for (const color of ['rgb(153.5 153.5 153.5)', 'rgb(0 0 0 / .5)', 'rgba(0,0,0,0.5)', 'rgb(0, 0, 0, .5)', 'rgb(0e0 +0 0)']) {
+    const result = evaluate(color, '#fff', {}, T);
+    eq(Number.isFinite(result.ratio), true, `valid ${color}`);
+  }
+  return 'invalid syntax rejected, valid decimal/alpha forms retained';
+});
+
+check('malformed RGB aborts every batch CLI with line evidence', () => withPairFile(
+  '#000 #fff\nrgb(0 0 0 / 1 999) #fff\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      eq(r.stdout, '', 'no false measurement');
+      if (!r.stderr.includes('pair line 2: bad rgb()')) throw new Error(r.stderr);
+    }
+  },
+));
+
+check('Apple guidance and WCAG web text thresholds are visibly distinct', () => {
+  const fg = '#868c96', bg = '#fff';
+  const apple = evaluate(fg, bg, {sizePt: 12, weight: 'bold'}, T);
+  eq(apple.required, 3, 'Apple unchanged');
+  eq(apple.pass, true, 'Apple pass');
+  eq(apple.provenance, 'apple-hig', 'Apple provenance only');
+  const web = evaluate(fg, bg, {sizePt: 12, weight: 'bold', pack: 'web'}, T);
+  eq(web.required, 4.5, 'WCAG small bold');
+  eq(web.pass, false, 'WCAG fail');
+  eq(web.provenance, 'wcag', 'WCAG provenance');
+  eq(web.ratioExact, apple.ratioExact, 'same measured contrast');
+  eq(evaluate(fg, bg, {sizePt: 14, weight: 'bold', pack: 'web'}, T).required, 3, 'WCAG large bold');
+  eq(evaluate(fg, bg, {sizePt: 14, weight: 'semibold', pack: 'web'}, T).required, 4.5, 'semibold conservatively not bold');
+  eq(evaluate(fg, bg, {weight: 'bold', pack: 'web'}, T).required, 4.5, 'WCAG unknown size');
+  eq(evaluate(fg, bg, {sizePt: 18, pack: 'web'}, T).required, 3, 'WCAG large regular');
+  const run = (pack) => spawnSync(process.execPath, [join(ROOT, 'scripts', 'loupe.mjs'), 'contrast', fg, bg,
+    '--size', '12', '--weight', 'bold', '--pack', pack, '--json'], { encoding: 'utf8' });
+  eq(run('apple').status, 0, 'actual Apple CLI status');
+  eq(run('web').status, 1, 'actual web CLI status');
+  return 'same ratio, policy-specific threshold and provenance';
+});
+
+check('web review flags small bold and Apple review retains its guidance', () => withPairFile(
+  '#868c96 #fff 12 bold\n',
+  (run) => {
+    const web = run(PAIR_COMMANDS[2]);
+    eq(web.status, 1, 'web review fail');
+    const finding = JSON.parse(web.stdout).findings[0];
+    eq(finding.provenance, 'wcag', 'finding provenance');
+    if (!finding.cite.includes('SC 1.4.3')) throw new Error(finding.cite);
+    const apple = run(PAIR_COMMANDS[2], ['--pack', 'apple']);
+    eq(apple.status, 0, 'Apple review pass');
+    eq(JSON.parse(apple.stdout).findings.length, 0, 'Apple finding count');
+    const inferred = run(['detected web review', 'loupe.mjs', ['review', '--name', 'web landing']]);
+    eq(inferred.status, 1, 'detected web review fail');
+    return 'explicit and detected review packs';
+  },
+));
+
 check('one invalid row aborts the whole batch with its line number', () => withPairFile(
   '# comment\n#000 #fff\nbadcolor #fff\n',
   (run) => {
@@ -318,7 +386,7 @@ check('batch accepts supported weight names case-insensitively and in either ord
       const json = JSON.parse(r.stdout);
       if (entry[0] === 'loupe review') {
         eq(json.measured.contrast, '7 pair(s)', 'measurement count');
-        eq(json.findings.length, 3, 'nongranted thresholds');
+        eq(json.findings.length, 7, 'WCAG does not grant large-text threshold to 11 pt bold');
       } else {
         eq(json.results.length, 7, 'results count');
         eq(json.results.slice(0, 3).every(row => row.required === 4.5 && !row.pass), true, 'regular weights');
@@ -648,6 +716,30 @@ check('the plugin registers exactly its five tools and one prompt section', asyn
     throw new Error("inject does not include 'systemPrompt': activation fails without it");
   }
   return `${EXPECTED_TOOLS.length} tools + prompt section`;
+});
+
+// Execute the real registered DSH tool against a synthetic minimal host.
+const { apply: applyLoupe } = await import('../dsh/index.js');
+const registeredTools = new Map();
+applyLoupe({
+  effect(fn) { return fn(); },
+  tools: { register(tool) { registeredTools.set(tool.name, tool); return () => {}; } },
+  systemPrompt: { section() { return () => {}; } },
+});
+const contrastTool = registeredTools.get('loupe_contrast');
+const pluginApple = await contrastTool.execute({pairs:[{foreground:'#868c96', background:'#fff', sizePt:12, weight:'bold'}]});
+const pluginWeb = await contrastTool.execute({pack:'web', pairs:[{foreground:'#868c96', background:'#fff', sizePt:12, weight:'bold'}]});
+const pluginInvalid = await contrastTool.execute({palette:['rgb(0, ,0,0)', '#000', '#fff']});
+check('actual DSH tool distinguishes text policies and never hides invalid palette pairs', () => {
+  eq(pluginApple.results[0].pass, true, 'default Apple plugin pass');
+  eq(pluginApple.results[0].provenance, 'apple-hig', 'Apple provenance');
+  eq(pluginWeb.results[0].pass, false, 'web plugin fail');
+  eq(pluginWeb.results[0].provenance, 'wcag', 'web provenance');
+  eq(pluginInvalid.results.length, 6, 'all ordered pairs accounted for');
+  eq(pluginInvalid.failing, 4, 'four invalid pairs');
+  eq(pluginInvalid.results.filter(r => r.error && r.ratio === null).length, 4, 'invalid pairs unmeasured');
+  if (pluginInvalid.verdict.startsWith('All ')) throw new Error(pluginInvalid.verdict);
+  return 'mock host, real registered tool';
 });
 
 check('the bundle manifest promises only files that exist', () => {

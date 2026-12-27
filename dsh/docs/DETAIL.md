@@ -43,11 +43,13 @@ versus sentence case, two appearances versus three.
 ### loupe_contrast
 
 Replaces "hard to read" with a number. Accepts pairs or a whole palette, and grades each against
-the threshold its size implies:
+the Apple HIG guidance by default:
 
 - 4.5:1 up to 17 pt
 - 3:1 at 18 pt and above, or for bold text
-- 3:1 for non-text elements and control boundaries
+- 3:1 for non-text elements and control boundaries (WCAG 2.2 SC 1.4.11)
+
+Select `pack: "web"` for WCAG 2.2 SC 1.4.3 text thresholds: large-scale roman text is at least 18 pt, or 14 pt bold; otherwise use 4.5:1. The Apple bold rule is not a WCAG web pass.
 
 A translucent colour is composited onto its backdrop and the assumption is reported, so a
 `rgba()` value never quietly produces a meaningless ratio.
