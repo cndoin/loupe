@@ -117,6 +117,40 @@ check('rgb() and named colours parse', () => {
   return 'rgb + named';
 });
 
+check('fractional numeric RGB keeps exact rendered evidence instead of invalid hex', () => {
+  const fg = 'rgb(153.5 153.5 153.5)';
+  const bg = 'rgb(255 254.25 254.5)';
+  const result = evaluate(fg, bg, {}, T);
+  eq(result.foregroundRendered, fg, 'foreground evidence');
+  eq(result.backgroundRendered, bg, 'background evidence');
+  eq(toHex(parseColor(fg)), '#9a9a9a', 'explicit 8-bit conversion');
+  eqRatio(result.ratioExact, contrastRatio(parseColor(fg), parseColor(bg)), 'round-trip ratio', 0.0001);
+  eq(result.pass, false, 'pass');
+  return `${result.foregroundRendered} on ${result.backgroundRendered}`;
+});
+
+check('fractional RGB fails normally in both real contrast CLI formats', () => {
+  const fg = 'rgb(153.5 153.5 153.5)';
+  const commands = [['loupe.mjs', 'contrast'], ['contrast.mjs']];
+  let expected;
+  for (const [script, ...args] of commands) {
+    const run = (extra) => spawnSync(process.execPath, [join(ROOT, 'scripts', script),
+      ...args, fg, '#fff', ...extra], { encoding: 'utf8' });
+    const plain = run([]);
+    eq(plain.status, 1, `${script} finding status`);
+    if (!plain.stdout.includes('FAIL') || !plain.stdout.includes('darken the text')) throw new Error(plain.stdout + plain.stderr);
+    if (/ColorError|at suggest/.test(plain.stderr)) throw new Error(plain.stderr);
+    const json = run(['--json']);
+    eq(json.status, 1, `${script} JSON status`);
+    const result = JSON.parse(json.stdout);
+    eq(result.foregroundRendered, fg, 'valid rendered CSS');
+    eq(result.ratioExact, 2.8314, 'ratio unchanged');
+    if (expected) eq(JSON.stringify(result), JSON.stringify(expected), 'same engine result');
+    expected = result;
+  }
+  return 'both CLI formats, exact ratio 2.8314:1';
+});
+
 check('an unparseable colour raises ColorError, not a wrong number', () => {
   let threw = false;
   try {
@@ -192,6 +226,26 @@ check('pair CLI accepts whitespace inside rgb() and reports review line evidence
         eq(json.required, 4.5, 'required');
       }
     }
+  },
+));
+
+check('fractional RGB pair file stays valid across contrast and review', () => withPairFile(
+  'rgb(153.5 153.5 153.5) #fff 17 regular\n',
+  (run, file) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 1, r.label);
+      const json = JSON.parse(r.stdout);
+      if (entry[0] === 'loupe review') {
+        eq(json.findings.length, 1, 'review findings');
+        eq(json.findings[0].where, `${file}:1`, 'review evidence line');
+        if (!json.findings[0].what.includes('2.83:1')) throw new Error(json.findings[0].what);
+      } else {
+        eq(json.foregroundRendered, 'rgb(153.5 153.5 153.5)', 'rendered foreground');
+        eq(json.ratioExact, 2.8314, 'same ratio');
+      }
+    }
+    return '3 actual batch/review CLIs';
   },
 ));
 
