@@ -15,7 +15,9 @@
  * Zero dependencies. Node 18 or newer.
  */
 
-import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -125,6 +127,177 @@ check('an unparseable colour raises ColorError, not a wrong number', () => {
   eq(threw, true, 'ColorError thrown');
   return 'ColorError';
 });
+
+// Exercise the real entry points: contrast and review must agree on pairs,
+// and all malformed files must fail instead of producing a clean report.
+const PAIR_COMMANDS = [
+  ['loupe contrast', 'loupe.mjs', ['contrast']],
+  ['standalone contrast', 'contrast.mjs', []],
+  ['loupe review', 'loupe.mjs', ['review', '--pack', 'web']],
+];
+
+function withPairFile(contents, fn) {
+  const directory = mkdtempSync(join(tmpdir(), 'loupe-pairs-'));
+  const file = join(directory, 'pairs.txt');
+  try {
+    if (contents !== null) writeFileSync(file, contents);
+    const run = (entry, extra = []) => {
+      const [label, script, args] = entry;
+      const proc = spawnSync(process.execPath, [join(ROOT, 'scripts', script),
+        ...args, '--pairs', file, '--json', ...extra], { encoding: 'utf8' });
+      if (proc.error) throw proc.error;
+      if (proc.signal) throw new Error(`${label} terminated by ${proc.signal}`);
+      return { ...proc, label };
+    };
+    return fn(run, file);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+check('all pair CLIs recognize ui before or after size and weight', () => withPairFile(
+  '#868c96 #ffffff ui\n#868c96 #ffffff ui 11 regular\n#868c96 #ffffff 11 regular ui\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 0, r.label);
+      const json = JSON.parse(r.stdout);
+      if (entry[0] === 'loupe review') {
+        eq(json.findings.length, 0, 'review findings');
+        eq(json.measured.contrast, '3 pair(s)', 'review measurements');
+      } else {
+        eq(json.results.length, 3, 'results');
+        for (const row of json.results) {
+          eq(row.required, 3, 'required');
+          eq(row.pass, true, 'pass');
+        }
+      }
+    }
+    return '3 actual CLI entry points agree';
+  },
+));
+
+check('pair CLI accepts whitespace inside rgb() and reports review line evidence', () => withPairFile(
+  '# explanatory comment\r\n\r\nrgb(153, 153, 153) #ffffff 17 regular # note\r\n',
+  (run, file) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 1, r.label);
+      const json = JSON.parse(r.stdout);
+      if (entry[0] === 'loupe review') {
+        eq(json.findings.length, 1, 'findings');
+        eq(json.findings[0].where, `${file}:3`, 'file and line');
+      } else {
+        eq(json.ratio, 2.85, 'ratio');
+        eq(json.required, 4.5, 'required');
+      }
+    }
+  },
+));
+
+check('one invalid row aborts the whole batch with its line number', () => withPairFile(
+  '# comment\n#000 #fff\nbadcolor #fff\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      eq(r.stdout, '', 'no misleading successful report');
+      if (!r.stderr.includes('pair line 3:')) throw new Error(r.stderr);
+    }
+  },
+));
+
+check('malformed leading hex and missing background cannot disappear as comments', () => {
+  for (const contents of ['#zzzzzz #fff\n', '#000\n']) withPairFile(contents, (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      if (!r.stderr.includes('pair line 1:')) throw new Error(r.stderr);
+    }
+  });
+});
+
+check('a comment-only pair file is not a successful zero-pair review', () => withPairFile(
+  '# no colors here\n\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      if (!r.stderr.includes('no color pairs')) throw new Error(r.stderr);
+    }
+  },
+));
+
+check('ambiguous pair modifiers are rejected', () => withPairFile(
+  '#868c96 #ffffff ui 17 18\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      if (!r.stderr.includes('duplicate size')) throw new Error(r.stderr);
+    }
+  },
+));
+
+check('batch weights must match an accepted name exactly', () => {
+  for (const token of ['notbold', 'NaN', 'Infinity', 'semiboldd', 'weight']) withPairFile(
+    `#868c96 #fff ${token}\n`,
+    (run) => {
+      for (const entry of PAIR_COMMANDS) {
+        const r = run(entry);
+        eq(r.status, 2, r.label);
+        eq(r.stdout, '', 'no false pass');
+        if (!r.stderr.includes(`pair line 1: unknown weight "${token}"`)) throw new Error(r.stderr);
+      }
+    },
+  );
+});
+
+check('batch accepts supported weight names case-insensitively and in either order', () => withPairFile(
+  ['#868c96 #fff 11 regular', '#868c96 #fff NORMAL 11', '#868c96 #fff 11 medium',
+    '#868c96 #fff SemiBold 11', '#868c96 #fff 11 bold', '#868c96 #fff HEAVY 11',
+    '#868c96 #fff 11 black'].join('\n'),
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 1, r.label);
+      const json = JSON.parse(r.stdout);
+      if (entry[0] === 'loupe review') {
+        eq(json.measured.contrast, '7 pair(s)', 'measurement count');
+        eq(json.findings.length, 3, 'nongranted thresholds');
+      } else {
+        eq(json.results.length, 7, 'results count');
+        eq(json.results.slice(0, 3).every(row => row.required === 4.5 && !row.pass), true, 'regular weights');
+        eq(json.results.slice(3).every(row => row.required === 3 && row.pass), true, 'bold weights');
+      }
+    }
+  },
+));
+
+check('batch default flags reject unknown weight and invalid size', () => withPairFile(
+  '#000 #fff\n',
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      for (const extra of [['--weight', 'notbold'], ['--size', 'NaN'], ['--size', '-1']]) {
+        const r = run(entry, extra);
+        eq(r.status, 2, r.label);
+        eq(r.stdout, '', 'no false pass');
+        if (!r.stderr.includes(extra[0] === '--weight' ? 'unknown weight' : 'bad --size')) throw new Error(r.stderr);
+      }
+    }
+  },
+));
+
+check('a missing pairs file exits with the documented bad-input status', () => withPairFile(
+  null,
+  (run) => {
+    for (const entry of PAIR_COMMANDS) {
+      const r = run(entry);
+      eq(r.status, 2, r.label);
+      if (!r.stderr.includes('cannot read pairs file')) throw new Error(r.stderr);
+    }
+  },
+));
 
 // ---------------------------------------------------------------------------
 // 2. Threshold selection. The size decides which ratio applies.

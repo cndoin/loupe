@@ -17,7 +17,7 @@
 
 import { readFileSync } from 'node:fs';
 
-import { ColorError, evaluate } from '../lib/contrast.js';
+import { ColorError, evaluate, evaluatePairLines } from '../lib/contrast.js';
 import { detectPack, rules as rulesDoc, specs as specsDoc, tokens as tokensDoc } from '../lib/data.js';
 import { VERSION } from '../lib/index.js';
 import {
@@ -51,7 +51,7 @@ Common options
   --json                Machine-readable output
   --md                  Review: Markdown instead of plain text
   --src <path>          Review: source tree to scan
-  --pairs <file>        Review: contrast pairs, one "fg bg [size] [weight]" per line
+  --pairs <file>        Contrast/review: one "fg bg [size] [weight] [ui]" per line
   --name <label>        Review: what to call the artifact
   -h, --help            This text
 
@@ -61,6 +61,16 @@ Exit codes: 0 success or all-pass, 1 findings or failures, 2 bad input.
 function fail(message) {
   process.stderr.write(`loupe: ${message}\n`);
   process.exit(2);
+}
+
+function readPairs(opts, tokens) {
+  let text;
+  try {
+    text = readFileSync(opts.pairs, 'utf8');
+  } catch {
+    fail(`cannot read pairs file "${opts.pairs}"`);
+  }
+  return evaluatePairLines(text, opts, tokens);
 }
 
 function parseArgs(argv) {
@@ -143,25 +153,7 @@ function cmdContrast(opts) {
   let results = [];
   try {
     if (opts.pairs) {
-      const text = readFileSync(opts.pairs, 'utf8');
-      for (const raw of text.split(/\r?\n/)) {
-        const line = raw.replace(/#(?![0-9a-fA-F]{3,8}\b).*$/, '').trim();
-        if (!line) continue;
-        const [fg, bg, ...rest] = line.split(/\s+/);
-        // Trailing tokens are optional and order-independent: \"ui\" is a flag, a number is
-        // the type size, anything else is a weight. A size of 0 means \"unknown\".
-        const asUi = rest.includes('ui');
-        const sizeToken = rest.find((t) => t !== 'ui' && Number.isFinite(Number(t)));
-        const weightToken = rest.find((t) => t !== 'ui' && !Number.isFinite(Number(t)));
-        const size = sizeToken !== undefined && Number(sizeToken) > 0 ? Number(sizeToken) : undefined;
-        const weight = weightToken;
-        if (!fg || !bg) fail(`bad pair line: "${raw.trim()}"`);
-        results.push(evaluate(fg, bg, {
-          ui: opts.ui || asUi,
-          sizePt: size ? Number(size) : opts.sizePt,
-          weight: weight || opts.weight,
-        }, T));
-      }
+      results = readPairs(opts, T).map(({ result }) => result);
     } else {
       const [, fg, bg] = opts.positional;
       if (!fg || !bg) fail('give a foreground and a background color');
@@ -266,26 +258,17 @@ function cmdReview(opts) {
 
   // Contrast pairs.
   if (opts.pairs) {
-    let measured = 0;
-    const text = readFileSync(opts.pairs, 'utf8');
-    for (const raw of text.split(/\r?\n/)) {
-      const line = raw.replace(/#(?![0-9a-fA-F]{3,8}\b).*$/, '').trim();
-      if (!line) continue;
-      const parts = line.split(/\s+/);
-        const [fg, bg, size, weight] = parts;
-        // A trailing "ui" token grades the pair as a non-text element (WCAG 1.4.11).
-        const asUi = parts.slice(4).includes('ui');
-      if (!fg || !bg) continue;
-      let r;
-      try {
-        r = evaluate(fg, bg, { ui: asUi, sizePt: size ? Number(size) : null, weight: weight || null }, T);
-      } catch {
-        continue;
-      }
-      measured += 1;
-      if (!r.pass) addFinding(review, findingFromContrast(r));
+    let rows;
+    try {
+      rows = readPairs(opts, T);
+    } catch (error) {
+      if (error instanceof ColorError) fail(error.message);
+      throw error;
     }
-    review.measured.contrast = `${measured} pair(s)`;
+    for (const { line, result } of rows) {
+      if (!result.pass) addFinding(review, findingFromContrast(result, { where: `${opts.pairs}:${line}` }));
+    }
+    review.measured.contrast = `${rows.length} pair(s)`;
   }
 
   // Source patterns.

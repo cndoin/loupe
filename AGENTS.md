@@ -140,7 +140,8 @@ deliberate: ambiguous paths are how a routed file goes missing.
   that order so the character class is valid. Dingbats (`U+2700-27BF`) are excluded, because a
   checkmark or an arrow in a string is text, not an icon decision.
 - **A pair line is order-independent.** `"fg bg [size] [weight] [ui]"` — `ui` is a flag, a number is
-  the size, anything else is the weight, and a size of 0 means unknown. Parsing by position once put
+  the size, a named weight must be one of `regular`, `normal`, `medium`, `semibold`, `bold`,
+  `heavy`, or `black` (case-insensitive), and a size of 0 means unknown. Parsing by position once put
   `ui` into the weight slot and graded a control boundary as 0 pt body text.
 - **`ui` short-circuits the size threshold.** A non-text element is graded against
   `contrast.nonTextRatio` (3:1) regardless of the size supplied, per WCAG 1.4.11.
